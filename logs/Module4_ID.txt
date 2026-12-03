@@ -1,0 +1,1361 @@
+Modul 4
+Animasi, Kinematika & Game Engine
+Praktikum Graﬁka Komputer (Program Sarjana)
+S1 Informatika – Fakultas Teknik – Universitas Muhammadiyah Surabaya
+
+Topik Utama:
+Forward Kinematics: Rantai Transformasi Lokal – Inverse Kinematics
+Analitik & Iteratif –
+Interpolasi Spline (Catmull–Rom, Bézier) untuk In-Between –
+Euler Angle vs Quaternion – Gimbal Lock – Spherical Linear
+Interpolation (Slerp) –
+Rigging dengan Aset Bebas / AI – Loop Game Engine – Kesalahan
+Umum
+Ringkasan Modul
+Modul 3 memberi tiap vertex sebuah tempat untuk berdiri; Modul 4 membuatnya
+bergerak. Sebuah bone bukanlah hal baru — ia adalah satu lagi 4 × 4 dalam rantai
+yang sudah Anda bangun, dan forward kinematics hanyalah matriks model Modul 3
+yang disusun sekali per bone, dari induk ke anak. Anda akan menurunkan inverse
+kinematics secara analitik (aturan cosinus, sebuah lengan 2-bone) dan melihat mengapa lebih banyak bone membutuhkan sebuah solver iteratif ; melakukan sampling
+pada sebuah spline Catmull–Rom untuk menggerakkan sebuah kamera dengan
+mulus melalui titik-titik kontrol pilihan Anda; dan membandingkan Euler angle dengan quaternion dengan benar-benar membuat sebuah rig mengalami gimbal lock
+di depan mata Anda, lalu memperbaikinya dengan slerp. Setiap primitif dibangun
+dari nol dalam Python murni dan direproduksi di dalam Godot 4, tempat sebuah bone hanyalah sebuah node dalam sebuah hierarki transformasi. Artefak yang
+dipakai sepanjang mata kuliah ini berlanjut: candi Pusaka3D mendapat sebuah
+camera ﬂy-through dan sebuah ﬁgur berjalan yang foot-sliding-nya akan Anda diagnosis dari buktinya dan perbaiki. Modul ini menghasilkan sebuah proyek Godot.
+Ini sesuai dengan Sub-CPMK-5: “Mampu menerapkan prinsip animasi, kinematika,
+& interpolasi serta membangun game di engine (Godot/Unreal). (Modul 3)” — diberi
+nomor ulang menjadi Modul 4 di sini.
+Manfaat ke Depan. Menjadi bekal untuk jalur game capstone; sebuah karya portofolio studio
+game; Kerja Praktik. Kebiasaan rantai-transformasi ini terbawa langsung ke Modul 5, tempat pose
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+sebuah kamera menjadi sebuah ray generator.
+
+Terakhir diperbarui: September 21, 2026
+2
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Contents
+1 Peta Jalan dan Implementasi
+1.1 Pipeline Pusaka3D (dan di Mana Modul 4 Berada) . . . . . . . . . . . . .
+1.2 Pipeline Kinematika (Diagram yang Wajib Dihafal) . . . . . . . . . . . . .
+1.3 Di Mana Tiap Konsep Modul 4 Muncul di Industri . . . . . . . . . . . . .
+1.4 Aplikasi Unggulan, Konsep demi Konsep . . . . . . . . . . . . . . . . . . .
+
+3
+3
+3
+4
+5
+
+2 Capaian Pembelajaran
+
+6
+
+3 Motivasi
+
+6
+
+4 Tugas Studi Pendahuluan (Pra-Modul)
+
+7
+
+5 Forward Kinematics: Rantai Transformasi Lokal
+
+9
+
+6 Inverse Kinematics: Menyelesaikan Sudut-Sudutnya
+
+10
+
+7 Interpolasi Spline untuk Gerakan Halus
+
+11
+
+8 Representasi Rotasi: Euler, Quaternion, dan Gimbal Lock
+
+12
+
+9 Contoh Terpandu Lengkap: Rig, Selesaikan, Diagnosis, Terbangkan
+
+15
+
+10 Software dan Tooling
+10.1 Struktur Proyek yang Direkomendasikan . . . . . . . . . . . . . . . . . . .
+10.2 Satu Perintah per Tugas . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+10.3 Listing Inti: Forward Kinematics . . . . . . . . . . . . . . . . . . . . . . .
+
+17
+17
+18
+18
+
+11 Studi Kasus: Tur Candi Pusaka3D
+19
+11.1 Konteks dan Target . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+11.2 Walk-through . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+12 Pitfalls
+12.1 Mencampur sudut/transformasi lokal dan global . . . . . . . . . . . . . . .
+12.2 Mengasumsikan gimbal lock selalu terjadi pada “pitch” . . . . . . . . . . .
+12.3 Mem-blend Euler angle atau matriks rotasi secara linear . . . . . . . . . .
+12.4 Slerp lewat “jalan yang jauh” . . . . . . . . . . . . . . . . . . . . . . . . .
+12.5 Kecepatan root motion tidak cocok dengan stride animasinya . . . . . . . .
+12.6 Target IK yang tidak terjangkau di-clamp alih-alih ditolak . . . . . . . . .
+12.7 Derajat vs radian . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+20
+20
+20
+20
+20
+20
+21
+21
+
+13 Fondasi (Pahami dan Terapkan)
+13.1 Matriks rotasi bersifat orthonormal (recap dari Modul 3) . . . . . . . . . .
+13.2 Sebuah quaternion adalah sebuah vektor unit 4D dengan sebuah aturan
+perkalian . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+13.3 Exponential map: axis-angle adalah parameter rotasi yang “alami” . . . .
+13.4 2-link manipulator robotika (kaitan maju ke industri) . . . . . . . . . . . .
+
+21
+21
+
+1
+
+21
+21
+22
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+14 Kegiatan Lab (Modul 4)
+23
+14.1 Lab 1: Pose Rantai Anda Sendiri, Baca Rig-nya, Reﬂeksikan . . . . . . . . 23
+14.2 Lab 2: Bangun Kinematikanya dari Nol, Diagnosis Bug-nya . . . . . . . . 23
+14.3 Lab 3: Kirimkan Sebuah Scene di Godot, Putuskan dengan Sebuah Prediksi 24
+15 Tugas Analisis
+
+26
+
+16 Catatan Penutup
+
+27
+
+2
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Peta Jalan dan Implementasi
+Modul 3 membangun sebuah renderer yang menggambar satu frame statis dengan benar.
+Modul 4 sama sekali tidak menyentuh renderer itu — ia mengubah apa yang masuk ke
+dalamnya, frame demi frame: matriks model M tiap bone, dan pose kamera, keduanya
+kini menjadi fungsi waktu. Animasi bukanlah sebuah pipeline baru; ia adalah pipeline
+lama yang di-sampling enam puluh kali per detik dengan matriks yang berbeda-beda.
+
+Pipeline Pusaka3D (dan di Mana Modul 4 Berada)
+Sebuah subjek warisan
+budaya + sebuah folder foto
+1 · Citra sebagai data (Modul 1)
+2 · Pipeline & primitif 2D (Modul 2)
+
+Pipeline 3D — matriks model yang
+kini di-animasikan Modul 4 per bone.
+
+3 · Transformasi 3D
+& real-time (Modul 3)
+4 · Animasi, kinematika
+& game engine (Modul 4)
+rantai bone FK/IK; spline; Euler
+vs quaternion; sebuah scene
+Godot yang berjalan dan terbang
+
+Kamera — sebuah jalur kamera
+spline di sini menjadi sebuah pose raygenerator di Modul 5.
+
+Animasi — AnimationPlayer
+Godot, Unreal Control Rig, rigging
+Maya/Blender, auto-rig Mixamo, skin
+glTF.
+
+5 · Graﬁka AI: NeRF, world
+model & AR (Modul 5)
+Capstone (UAS)
+Sebuah scene 3D bertexture, animasi, real-time
+/ hasil rekonstruksi AI
+
+Pipeline Kinematika (Diagram yang Wajib Dihafal)
+Sebuah rig adalah sebuah tree bone. Tiap bone hanya menyimpan transformasi lokalnya (relatif terhadap induknya); transformasi global (world) yang dipakai untuk menempatkan sebuah vertex adalah hasil kali transformasi lokal setiap leluhurnya, dari root ke
+leaf — persis satu matriks lagi yang disisipkan di puncak M Modul 3.
+Pose lokal × milik induk Forward kinematics
+(per-bone R, T )
+(susun, root→leaf)
+
+rekursi
+
+sebagai M
+
+Matriks world bone
+
+M →V →P
+Modul 3
+
+3
+
+Skin vertex-nya
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Forward kinematics adalah seluruh separuh kiri ini: diberikan tiap sudut joint, hitung ke mana tiap bone berakhir. Inverse kinematics menjalankannya mundur: diberikan di mana Anda ingin bone terakhir (end eﬀector) berada, selesaikan
+sudut-sudut joint-nya. Tidak ada yang di hilir “matriks world bone” yang tahu atau peduli apakah itu berasal dari FK, IK,
+atau sebuah kamera yang digerakkan spline — itu hanyalah satu lagi M untuk Modul 3.
+
+Di Mana Tiap Konsep Modul 4 Muncul di Industri
+Konsep Modul
+4
+
+Penggunaan nyata
+
+Software / API
+tipikal
+
+Forward
+kinematics (rantai
+bone)
+
+Setiap karakter skeletal, lengan robot, rig
+crane
+
+Skeleton3D,
+Animator Unity,
+tf ROS
+
+Inverse
+kinematics
+(analitik &
+iteratif)
+
+Penempatan kaki di tanah tak rata, meraih,
+lengan robotika
+
+SkeletonIK3D,
+solver
+CCD/FABRIK,
+pengontrol lengan
+robot
+
+Spline
+Catmull–Rom /
+Bézier
+
+Camera ﬂy-through, jalur cutscene, easing
+motion-graphics
+
+Path3D/Curve3D,
+After Eﬀects,
+Unreal Spline
+
+Euler angle
+
+Input rotasi yang mudah dibaca manusia;
+attitude ﬂight-sim (pitch/yaw/roll)
+
+ﬁeld UI inspector,
+indikator attitude
+pesawat
+
+Quaternion &
+slerp
+
+Penyimpanan rotasi bone/kamera internal
+tiap engine
+
+Quaternion,
+glm::quat,
+Quaternion.Slerp
+
+Gimbal lock
+
+Alasan historis pesawat luar angkasa dan
+engine beralih ke quaternion/gimbal ekstra
+
+sejarah Apollo
+Guidance
+Computer; internal
+rotasi engine
+
+Rigging dengan
+aset bebas/AI
+
+Pipeline produksi indie & mahasiswa
+
+Mixamo, Sketchfab
+(CC0/CC-BY),
+rigging Blender
+
+Game loop engine
+
+Setiap aplikasi interaktif real-time
+
+_process() Godot,
+Update() Unity,
+Tick Unreal
+
+4
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Aplikasi Unggulan, Konsep demi Konsep
+1. Sebuah bone adalah sebuah node — tidak lebih
+Sistem skeleton tiap engine adalah sebuah tree transformasi dengan satu aturan: matriks
+world sebuah anak adalah matriks world induknya dikalikan matriks lokalnya sendiri.
+Skeleton3D Godot, hierarki Transform Unity, Control Rig Unreal, dan skin.joints
+glTF semuanya adalah gagasan yang sama dari §5, dibungkus dalam sebuah editor.
+2. Inverse kinematics — dari sebuah lengan 2-bone ke sebuah robot
+Rumus aturan-cosinus eksak yang Anda turunkan di §6 untuk sebuah lengan 2-bone
+adalah 2-link planar manipulator yang diajarkan dalam robotika pengantar; pengecekan reachability yang sama (|ℓ1 − ℓ2 | ≤ d ≤ ℓ1 + ℓ2 ) adalah mengapa lembar spesiﬁkasi
+sebuah lengan robot mencantumkan jangkauan maksimum dan minimum. Game engine
+memperluasnya ke n bone dengan solver iteratif (CCD, FABRIK) karena sebuah solusi
+closed-form untuk rantai sembarang umumnya tidak ada.
+3. Gimbal lock — dari Apollo hingga inspector rotasi Anda
+Representasi 3-sudut (Euler) apa pun kehilangan satu derajat kebebasan saat sumbu
+tengahnya mencapai 90◦ : rotasi pertama dan ketiga mulai memutar model mengelilingi
+sumbu world yang sama. Ini bukan sebuah bug untuk diakali dengan kode — ini adalah
+sebuah properti dari representasinya. Sistem panduan pesawat luar angkasa sungguhan
+dan penyimpanan rotasi internal tiap game engine modern ada, sebagiannya, karena fakta
+ini (§8).
+4. Spline — kurva yang sama, di mana pun gerakan halus dibutuhkan
+Sebuah spline Catmull–Rom yang mengulir sebuah kamera di antara titik-titik kontrol
+yang ditempatkan tangan (§7) adalah objek matematis yang identik dengan yang dipakai
+untuk meng-easing sebuah panel UI di layar, menggambar garis-tengah jalan yang halus,
+atau meng-interpolasi jalur root-motion sebuah karakter. Pelajari sekali di sini; kenali di
+mana-mana.
+Lanskap software untuk modul ini. From-scratch: Python murni (hanya standard
+library) untuk FK, IK, sampler spline-nya, dan slerp quaternion. Engine / real-time:
+Godot 4 (GDScript) untuk scene yang dikirimkan; Unreal Engine tetap menjadi jalur
+opsional untuk mahasiswa dengan perangkat kerasnya. Alat sehari-hari: Mixamo atau
+Sketchfab untuk aset ter-rig bebas/CC0, Blender untuk melakukan rigging sendiri.
+
+5
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Capaian Pembelajaran
+Pada akhir Modul 4, mahasiswa mampu:
+LO1. Menjelaskan sebuah rig sebagai tree transformasi lokal dan menghitung
+forward kinematics untuk sebuah rantai n-bone dengan menyusun rotasi
+lokal dari root ke leaf.
+LO2. Menurunkan solusi analitik inverse kinematics 2-bone dari aturan cosinus,
+memveriﬁkasinya dengan memasukkan hasilnya kembali lewat forward kinematics, dan menjelaskan mengapa ia bisa gagal (target yang tidak terjangkau).
+LO3. Melakukan sampling pada sebuah spline Catmull–Rom melalui sekumpulan titik kontrol dan memakainya untuk menggerakkan sebuah kamera secara
+halus.
+LO4. Membangun quaternion dari sebuah axis dan angle, mengimplementasikan
+slerp dari nol, dan menjelaskan mengapa ia meng-interpolasi kecepatan rotasi
+secara merata sementara sebuah blend linear naif dari Euler angle tidak.
+LO5. Mereproduksi gimbal lock dengan sengaja: mengidentiﬁkasi sumbu mana
+yang terkunci untuk sebuah urutan rotasi tertentu, memprediksi kombinasi
+sudut mana yang tidak bisa dibedakan, dan mengonﬁrmasinya secara numerik.
+LO6. Mendiagnosis sebuah animasi foot-sliding dari buktinya (celah antara root
+motion dan stride yang sudah dibuat animasi itu sendiri), memperbaikinya,
+dan membuktikan perbaikan itu menutup celahnya.
+LO7. Melakukan rigging atau mengimpor sebuah aset 3D bebas/AI dan membangun sebuah scene interaktif kecil di Godot 4 yang memakai FK/IK, sebuah
+kamera spline, dan sebuah karakter berjalan.
+LO8. Memprediksi, lalu mengukur di mana Euler angle gagal untuk sebuah rig
+tertentu, dan mempertahankan sebuah pilihan representasi rotasi.
+
+Motivasi
+Sebuah model 3D statis yang di-light dengan benar (Modul 3) adalah sebuah foto. Yang
+membuatnya terasa seperti sebuah tempat, bukan sekadar gambar, adalah gerakan: sebuah kamera yang meluncur alih-alih berpindah seketika, sebuah karakter yang kakinya
+benar-benar menyentuh tanah, sebuah pintu yang berayun pada engsel yang masuk akal.
+Ketiganya berujung pada pertanyaan yang sama yang diajukan berulang-ulang, enam
+puluh kali per detik: diberikan waktu t, matriks apa yang ada di mana?
+Modul ini layak dipelajari dengan cermat karena:
+• Ini interpretable. Forward kinematics bukanlah sebuah kotak hitam — ia adalah
+matriks model Modul 3, disusun sekali per bone. Begitu Anda bisa menghitung posisi
+sebuah siku dengan tangan, “rig-nya terlihat salah” berhenti menjadi misterius.
+
+6
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+• Ini adalah sebuah disiplin tentang representasi, bukan kode. Gimbal lock
+bukanlah sebuah bug yang bisa Anda tambal; ia adalah sebuah properti matematis
+dari rotasi 3-sudut. Mengetahui representasi mana yang bisa dipercaya, dan kapan,
+adalah keterampilan sesungguhnya.
+• Ini adalah bagian terakhir sebelum jalur game/XR capstone. Semua yang
+ada di sini — FK, IK, spline, sebuah loop engine — persis yang dibutuhkan sebuah
+scene kecil yang bisa dimainkan.
+Workﬂow-nya — turunkan kinematikanya, veriﬁkasi dengan memasukkannya kembali
+lewat dirinya sendiri, reproduksi sebuah mode kegagalan yang diketahui dengan sengaja,
+lalu bangun versi yang lebih kaya di sebuah engine sungguhan — adalah disiplin yang
+sama yang diajarkan Modul 3 untuk rendering, kini diterapkan pada gerakan.
+
+Tugas Studi Pendahuluan (Pra-Modul)
+Studi Pendahuluan (Minimum 4 Halaman)
+Kumpulkan sebelum praktikum (minimum 4 halaman, spasi 1,5, kata-kata
+sendiri, diagram, contoh kecil yang dikerjakan). Kutip: Marschner & Shirley, Fundamentals of Computer Graphics (5e), Bab 13 (Animation) dan bagian-bagian tentang representasi rotasi; Hughes & van Dam dkk. (3e), bab-bab animasi dan kinematika; halaman dokumentasi Godot 4 untuk Skeleton3D, SkeletonIK3D, Curve3D,
+dan Quaternion.
+Q1. Forward kinematics.
+Q1.(a) Deﬁnisikan sebuah rantai planar 2-bone sebagai pasangan (panjang, sudut
+lokal). Tuliskan, dengan kata-kata sendiri, mengapa sudut global bone i
+adalah jumlah semua sudut lokal dari root sampai bone i.
+Q1.(b) Dengan tangan: panjang 3 dan 2, sudut lokal 30◦ dan 60◦ . Hitung posisi
+siku dan tangannya.
+Q1.(c) Mengapa sebuah rig menyimpan transformasi lokal, bukan global, per bone?
+(Petunjuk: apa yang harus berubah jika Anda memindahkan induk sebuah
+bone, atau jika seluruh rig di-scale?)
+Q2. Inverse kinematics.
+Q2.(a) Nyatakan kondisi reachability untuk sebuah lengan 2-bone dengan panjang
+ℓ1 , ℓ2 dan sebuah target pada jarak d dari bahu. Apa yang terjadi secara
+ﬁsik pada tiap batas itu?
+Q2.(b) Turunkan (atau cari dan jelaskan dengan kata-kata sendiri) rumus aturancosinus untuk sudut siku diberikan ℓ1 , ℓ2 , d.
+Q2.(c) Mengapa sebuah solusi IK closed-form menjadi lebih sulit saat rantainya
+bertambah melewati dua bone? Sebutkan satu alternatif iteratif (CCD
+atau FABRIK) dan jelaskan dalam tiga kalimat.
+Q3. Spline, Euler angle, dan quaternion.
+
+7
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Q3.(a) Apa yang dijamin sebuah spline Catmull–Rom yang tidak dijamin sebuah
+jalur piecewise-linear biasa melalui titik-titik kontrol yang sama?
+Q3.(b) Tuliskan matriks rotasi Rx (pitch), Ry (yaw), Rz (roll) dan nyatakan satu
+urutan komposisi (misalnya Rz Ry Rx ). Untuk urutan spesiﬁk itu, sudut
+tunggal mana, pada 90◦ , yang menyebabkan gimbal lock, dan mengapa
+(pikirkan sumbu mana yang dikirim sebuah rotasi ke sumbu rotasi yang
+lain)?
+Q3.(c) Seharusnya berapa norm sebuah quaternion, dan apa yang salah jika ia
+melenceng dari 1 setelah perkalian berulang (seperti yang terjadi pada program yang berjalan lama)?
+Q3.(d) Jelaskan, dalam satu paragraf, mengapa slerp meng-interpolasi rotasi pada
+kecepatan sudut yang konstan sementara mem-blend dua matriks rotasi
+(atau dua himpunan Euler angle) secara linear umumnya tidak.
+Q4. Sebuah insiden nyata dan bertanggal — gimbal lock dan foot-sliding.
+Baca keduanya dan ringkas masing-masing:
+• Gimbal lock. David A. Mindell, Digital Apollo: Human and Machine in Spaceﬂight (MIT Press, 2008), tentang platform inersia 3-gimbal Apollo Guidance
+Computer dan keterbatasan gimbal lock-nya; dan catatan Michael Collins
+(dalam Carrying the Fire, 1974) tentang kesadaran kru atas mode kegagalan
+itu selama Apollo 11 (Juli 1969).
+• Foot-sliding. Sebuah laporan bertanggal (pers game atau pernyataan resmi
+studionya) tentang sebuah judul yang build peluncurannya dilaporkan luas
+mengalami glitch animasi-karakter / penempatan-kaki (misalnya peluncuran
+Cyberpunk 2077 Desember 2020 dan permintaan maaf publik CD Projekt Red
+pada Januari 2021).
+Q4.(a) Dengan kata-kata sendiri: apa yang secara ﬁsik terjadi di dalam sebuah
+platform 3-gimbal saat lock, dan mengapa kru Apollo tidak bisa sekadar
+“berotasi sedikit lagi” untuk keluar darinya?
+Q4.(b) Mengapa engine modern menyimpan orientasi sebagai quaternion secara
+internal padahal desainer masih membuat rotasi dalam Euler angle di inspector?
+Q4.(c) Bukti apa (bukan sekadar “terlihat salah”) yang akan membuat Anda bisa
+membuktikan, sebelum peluncuran, bahwa kaki sebuah karakter sedang sliding? Usulkan satu pengecekan konkret yang bisa diukur.
+Q4.(d) Tanggal dan sumber.
+Q5. Loop engine. Sketsakan alur data sebuah game loop real-time: input → update
+(ﬁsika, animasi, AI) → render → present, sekali per frame. Tandai di mana
+forward kinematics berjalan dan di mana renderer Modul 3 mengambil alih.
+Kriteria penilaian: kebenaran perhitungan FK dengan tangan (Q1b); penalaran
+reachability IK dan aturan cosinus (Q2a–b); identiﬁkasi sumbu gimbal-lock untuk
+urutan yang dinyatakan (Q3b); penjelasan slerp-vs-blend-linear (Q3d).
+
+8
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Forward Kinematics: Rantai Transformasi Lokal
+Sebuah rantai bone adalah sebuah daftar link, masing-masing dengan sebuah panjang
+tetap dan sebuah sudut lokal yang diukur relatif terhadap arah induknya (dalam 3D ini
+menjadi sebuah rotasi lokal penuh; kita tetap di 2D agar setiap angka bisa dicek dengan
+tangan). Sudut global rantai itu pada bone i adalah jumlah setiap sudut lokal dari
+root-nya:
+θiglobal =
+
+i
+∑
+
+θklocal ,
+
+(
+
+)
+
+ji = ji−1 + ℓi cos θiglobal , sin θiglobal ,
+
+k=1
+
+dengan j0 root-nya (misalnya bahu) dan ji posisi joint i (siku, tangan, . . . ).
+• ℓi — panjang link i (sebuah bone tidak pernah meregang).
+• θklocal — seberapa besar link k dirotasi relatif terhadap arah link k − 1 sendiri (inilah
+yang sebenarnya di-keyframe seorang animator: “tekuk siku 60◦ ”, bukan “arahkan
+lengan bawah ke 90◦ dalam world space”).
+• θiglobal — arah yang sebenarnya ditunjuk link i dalam world space, dibutuhkan untuk
+menempatkan joint berikutnya.
+Cara membacanya. Telusuri rantainya dari root ke luar. Pada tiap link, tambahkan
+sudut lokalnya ke sebuah total yang berjalan (itulah sudut global sejauh ini), lalu melangkah
+ℓi ke arah itu untuk menempatkan joint berikutnya. Ini persis aturan Modul 3 “susun
+transformasi kanan ke kiri, terapkan pada origin” — matriks world sebuah bone adalah
+matriks world induknya dikalikan rotate-and-translate lokalnya sendiri; forward kinematics hanyalah komposisi itu yang ditelusuri turun ke tree-nya.
+Sudut lokal vs global (dipatok)
+fk.py menerima sudut lokal sebagai input (sesuai dengan cara sebuah rig dibuat dan
+cara Skeleton3D Godot menyimpan pose bone) dan mengembalikan baik posisi joint
+maupun sudut global tiap bone. Jangan pernah memasukkan sebuah sudut global
+ke tempat yang mengharapkan sudut lokal, atau setiap bone setelah yang pertama
+akan mengarah ke arah yang salah.
+Contoh E1 — Lengan acuan: panjang 3 dan 2, sudut lokal 30◦ dan 60◦
+Soal. Sebuah lengan 2-bone, bahu di origin. Bone 1 punya panjang 3 dan sudut
+lokal 30◦ . Bone 2 punya panjang 2 dan sudut lokal 60◦ (relatif terhadap bone 1).
+Cari posisi siku dan tangannya.
+Penyelesaian.
+• Sudut global bone 1 adalah sudut lokalnya sendiri: θ1 = 30◦ .
+siku = (0, 0) + 3(cos 30◦ , sin 30◦ ) = 3(0.866, 0.5) = (2.598, 1.500) .
+• Sudut global bone 2 adalah θ2 = θ1 + 60◦ = 90◦ .
+tangan = siku + 2(cos 90◦ , sin 90◦ ) = (2.598, 1.500) + (0, 2) = (2.598, 3.500) .
+
+9
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+✓Karena kedua sudut lokal itu kebetulan berjumlah tepat 90◦ , bone 2 mengarah lurus
+ke atas — tangannya persis di atas sikunya, sebuah sanity check berguna yang bisa
+Anda lihat tanpa kalkulator.
+$ python
+shoulder
+elbow
+hand
+
+fk . py
+= (0.000 , 0.000)
+= (2.598 , 1.500)
+= (2.598 , 3.500)
+
+global angle = 30.0 deg
+global angle = 90.0 deg
+
+Inverse Kinematics: Menyelesaikan Sudut-Sudutnya
+Inverse kinematics mengajukan pertanyaan sebaliknya: diberikan sebuah titik target
+untuk end eﬀector-nya (tangan), sudut joint apa yang menaruhnya di sana? Untuk sebuah
+lengan planar 2-bone ini punya sebuah bentuk tertutup dari aturan cosinus. Misalkan
+d jarak dari bahu ke targetnya:
+
+cos θ2 =
+
+d2 − ℓ21 − ℓ22
+,
+2 ℓ1 ℓ2
+
+(
+
+)
+
+θ1 = atan2(ty , tx ) − atan2 ℓ2 sin θ2 , ℓ1 + ℓ2 cos θ2 .
+
+• d = ∥t∥ — jarak target itu dari bahunya.
+• θ2 — sudut lokal siku (solusi “siku-atas” memilih +θ2 ; umumnya ada solusi cermin
+“siku-bawah” pada −θ2 ).
+• θ1 — sudut bahunya: arahkan ke target, lalu mundurkan sebesar tekukan siku yang
+menarik tangan menjauh dari garis itu.
+• Terjangkau hanya jika |ℓ1 − ℓ2 | ≤ d ≤ ℓ1 + ℓ2 — jika tidak, tidak ada segitiga dengan
+sisi ℓ1 , ℓ2 , d yang ada.
+Cara membacanya. Bayangkan segitiga yang dibentuk oleh bahu, siku, dan targetnya:
+ketiga sisinya adalah ℓ1 , ℓ2 , dan d. Aturan cosinus memberi sudut di siku dari ketiga panjang sisi itu — persis θ2 . Setelah θ2 diketahui, sudut bahunya adalah “arahkan ke target”
+dikurangi sebuah koreksi untuk seberapa jauh siku yang tertekuk menggeser tangannya
+dari garis lurus itu — suku atan2 yang kedua.
+Dua solusi, dan tanpa solusi
+Aturan cosinus memberi cos θ2 ; mengambil + arccos adalah solusi siku-atas, − arccos
+solusi siku-bawah — keduanya menaruh tangannya di target, dicerminkan melintasi
+garis bahu-target. Jika d jatuh di luar [ |ℓ1 − ℓ2 |, ℓ1 + ℓ2 ] maka tidak ada solusi: meng-clamp cos θ2 ke [−1, 1] tanpa mengecek ini lebih dulu secara diam-diam
+mengembalikan sebuah sudut yang salah alih-alih gagal dengan jelas — ik.py mengecek reachability lebih dulu dan melempar UnreachableTarget.
+
+10
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Contoh E2 — Selesaikan untuk target (4, 1), panjang 3 dan 2
+Soal. Lengan yang sama seperti Contoh E1. Cari sudut joint yang menaruh tangannya di (4, 1).
+Penyelesaian.
+√
+√
+• d = 42 + 12 = 17 = 4.123. Terjangkau: |3 − 2| = 1 ≤ 4.123 ≤ 5 = 3 + 2. ✓
+• cos θ2 =
+
+( )
+17 − 9 − 4
+4
+1
+=
+=
+⇒ θ2 = arccos 13 = 70.53◦ .
+2·3·2
+12
+3
+
+• atan2(1, 4) = 14.04◦ ; atan2(2 sin 70.53◦ , 3 + 2 cos 70.53◦ ) = atan2(1.886, 3.667) =
+27.22◦ .
+• θ1 = 14.04◦ − 27.22◦ = −13.18◦ .
+✓Veriﬁkasi dengan forward kinematics: masukkan θ1 = −13.18◦ , θ2 = 70.53◦
+kembali ke rumus §5 — tangannya mendarat di (4.000, 1.000), targetnya, hingga presisi ﬂoat. Pengecekan “selesaikan, lalu jalankan ulang forward” ini adalah analog
+from-scratch dari mencocokkan sebuah pustaka.
+$ python ik . py
+target
+= (4.000 , 1.000)
+theta1 ( shoulder ) = -13.18 deg
+theta2 ( elbow )
+= 70.53 deg
+FK ( theta1 , theta2 ) = (4.000 , 1.000)
+position error
+= 4.44 e -16
+
+<- should match target
+
+Interpolasi Spline untuk Gerakan Halus
+Sebuah spline Catmull–Rom melewati tepat setiap titik kontrolnya (tidak seperti sebuah kurva Bézier, yang hanya meng-interpolasi titik-titik ujungnya) dan dibangun dari
+empat titik berurutan sekaligus. Untuk segmen antara P1 dan P2 , memakai juga tetangganya P0 dan P3 untuk membentuk tangennya:
+[
+
+q(t) = 12
+
+2P1 +(−P0 +P2 )t+(2P0 −5P1 +4P2 −P3 )t +(−P0 +3P1 −3P2 +P3 )t
+2
+
+3
+
+]
+
+,
+
+t ∈ [0, 1].
+
+• P0 , P1 , P2 , P3 — empat titik kontrol berurutan; kurvanya berjalan dari P1 (t = 0) ke
+P2 (t = 1).
+• t — parameter lokal-segmennya, bukan waktu global; sebuah jalur penuh adalah
+banyak segmen seperti ini yang disambung ujung ke ujung.
+• P0 dan P3 tidak pernah muncul di kurva yang ditelusuri — keduanya hanya menarik
+tangen di P1 dan P2 , sehingga jalurnya meninggalkan dan memasuki tiap titik dengan
+mulus alih-alih dengan sebuah sudut.
+Cara membacanya. Tiap suku dalam kurung adalah sebuah koeﬁsien (sebuah polinomial tetap dalam t) dikalikan sebuah titik kontrol. Pada t = 0 setiap suku kecuali 2P1
+11
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+lenyap, jadi q(0) = P1 ; pada t = 1 aljabarnya menyusut menjadi q(1) = P2 — kurvanya memang benar-benar melewati kedua ujung segmennya. Suku t dan t2 adalah yang
+membuat tangen di tiap ujung bergantung pada titik-titik tetangganya, yang membuat
+segmen-segmen menyambung dengan mulus alih-alih menekuk.
+Contoh E3 — Satu segmen, dievaluasi di titik tengahnya
+Soal. P0 = (0, 0), P1 = (2, 0), P2 = (4, 2), P3 = (6, 2). Cari q(0.5) pada segmen
+P1 → P2 .
+Penyelesaian. Dengan t = 0.5: t2 = 0.25, t3 = 0.125.
+• 2P1 = (4, 0).
+• (−P0 + P2 ) t = (4, 2)(0.5) = (2, 1).
+• (2P0 −5P1 +4P2 −P3 ) t2 = (0−10+16−6, 0−0+8−2)(0.25) = (0, 6)(0.25) = (0, 1.5).
+• (−P0 + 3P1 − 3P2 + P3 ) t3 = (0 + 6 − 12 + 6, 0 + 0 − 6 + 2)(0.125) = (0, −4)(0.125) =
+(0, −0.5).
+• Jumlahkan = (6, 2); bagi dua: q(0.5) = (3.0, 1.0) .
+✓Titik tengah sebuah poligon kontrol yang terlihat simetris mendarat di sebuah (3, 1)
+yang bersih adalah sebuah tanda berguna bahwa tidak ada yang salah ketik.
+$ python spline . py
+q (0.5) on segment P1 - > P2 = (3.000 , 1.000)
+camera_path . json : 5 control points -> 41 sampled points
+path start = (8.000 , 3.000 , 0.000)
+path end
+= ( -8.000 , 3.000 , 0.000)
+
+camera_path.json menyimpan 5 titik kontrol yang dipakai untuk camera ﬂy-through
+Studi Kasus (sebuah setengah-lingkaran mengelilingi candi, radius 8, tinggi 3) —
+rumus yang sama, dalam 3D, di-sampling berkali-kali dan disambung bersama.
+
+Representasi Rotasi: Euler, Quaternion, dan Gimbal
+Lock
+Sebuah orientasi dalam 3D butuh 3 angka minimal (3 derajat kebebasan rotasi), dan
+Euler angle (pitch, yaw, roll) adalah pilihan yang jelas: tiga sudut, tiga sumbu, diterapkan dalam sebuah urutan tetap. Komposisi yang dipakai modul ini adalah R =
+Rz (roll) Ry (yaw) Rx (pitch) — pitch intrinsik, lalu yaw, lalu roll.
+Gimbal lock: bukan sebuah bug, sebuah properti dari representasinya
+Untuk urutan komposisi ini, sumbu tengah (yaw) adalah yang terkunci. Pada yaw =
+90◦ , Ry (90◦ ) mengirim sumbu x ke −z (dan z ke x) sebelum pitch dan roll diterapkan —
+jadi rotasi pitch mengelilingi x dan rotasi roll mengelilingi z berakhir memutar model
+mengelilingi sumbu hasil yang sama. Hanya selisihnya (pitch−roll) yang bisa diamati;
+satu derajat kebebasan sudah runtuh. Inilah mengapa sebuah platform mekanis 3-
+
+12
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+gimbal bisa secara ﬁsik macet pada konﬁgurasi ini, dan mengapa meng-animasikan
+Euler angle secara naif melewatinya membuat sebuah rig terlihat “membalik” atau
+berputar tak terduga.
+Sebuah quaternion q = (w, x, y, z) dengan ∥q∥ = 1 merepresentasikan
+sebuah
+rotasi
+)
+(
+α
+α
+sebesar sudut α mengelilingi sebuah sumbu unit â sebagai q = cos 2 , â sin 2 , dan tidak
+pernah kehilangan satu derajat kebebasan (4 angka untuk 3 derajat kebebasan, dengan
+satu batasan ∥q∥ = 1 — tanpa singularitas koordinat). Untuk meng-interpolasi dengan
+mulus antara dua orientasi q0 , q1 , slerp (spherical linear interpolation) menelusuri busur
+great-circle yang lebih pendek di antara keduanya pada kecepatan sudut konstan:
+(
+
+sin (1 − t)θ
+
+)
+
+sin(tθ)
+q1 ,
+cos θ = q0 · q1 .
+sin θ
+sin θ
+• θ — sudut antara kedua quaternion itu sendiri pada bola unit 4D, ditemukan dari dot
+product-nya.
+slerp(q0 , q1 , t) =
+
+q0 +
+
+• Kedua koeﬁsiennya bukan (1 − t) dan t (itu akan menjadi blend garis-lurus, bukan
+great-circle) — keduanya dibentuk agar hasilnya tetap berada di bola unitnya dan
+bergerak pada kecepatan sudut konstan.
+Cara membacanya. Pada t = 0, sin(θ)/ sin θ = 1 dan suku lainnya lenyap: Anda
+mendapat q0 persis. Pada t = 1, secara simetris, Anda mendapat q1 . Di antaranya,
+kedua suku sin itu saling bertukar dengan mulus — ini persis bentuk rumus yang sama
+dengan membelah satu rotasi bersudut θ menjadi sebuah fraksi t dan (1−t), karena itulah
+persisnya yang menjadi bentuk slerp antara dua orientasi yang berbagi sebuah sumbu.
+Contoh E4 — Slerp 40% dari identitas ke sebuah yaw 90◦
+Soal. q0 = (1, 0, 0, 0) (identitas). q1 adalah sebuah rotasi 90◦ mengelilingi +y: q1 =
+(cos 45◦ , 0, sin 45◦ , 0) = (0.7071, 0, 0.7071, 0). Cari slerp(q0 , q1 , 0.4).
+Penyelesaian.
+• cos θ = q0 · q1 = 0.7071 ⇒ θ = 45◦ .
+• Koeﬁsien:
+
+sin(0.6 × 45◦ )
+sin 27◦
+sin(0.4 × 45◦ )
+sin 18◦
+=
+=
+0.6420,
+=
+= 0.4370.
+sin 45◦
+sin 45◦
+sin 45◦
+sin 45◦
+
+• Hasil: 0.6420(1, 0, 0, 0) + 0.4370(0.7071, 0, 0.7071, 0) = (0.9511, 0, 0.3090, 0) .
+✓Karena q0 dan q1 berbagi sumbu yang sama (+y), slerp 40% dari jalannya
+harus sama dengan
+sebuah rotasi biasa 0.4 × 90◦ = 36◦ mengelilingi +y:
+(
+)
+cos 18◦ , 0, sin 18◦ , 0 = (0.9511, 0, 0.3090, 0). Cocok persis — sebuah sanity check
+kuat dan gratis kapan pun dua quaternion berbagi sebuah sumbu.
+$ python quaternion . py
+slerp ( identity , yaw90 , t =0.4) = (0.9511 , 0.0000 , 0.3090 ,
+0.0000)
+-> axis (0.0 , 1.0 , 0.0) , angle 36.00 deg ( expect 36.00 deg =
+0.4 x 90)
+gimbal lock : max | M (20 ,90 ,10) - M (15 ,90 ,5) | = 1.11 e -16
+gimbal lock : max | M (20 ,90 ,10) - M (10 ,90 ,0) | = 1.06 e -17
+
+13
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+-> both ~0: at yaw =90 , only ( pitch - roll ) matters -- one DOF
+is lost
+
+Separuh kedua transkripnya adalah bukti gimbal-lock-nya: tiga pasang (pitch, roll)
+berbeda, masing-masing menjaga pitch − roll = 10◦ tetap sementara yaw = 90◦ ,
+menghasilkan matriks rotasi yang bit-identical. Pitch dan roll berubah; hasil yang
+terlihat tidak.
+
+14
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Contoh Terpandu Lengkap: Rig, Selesaikan, Diagnosis, Terbangkan
+Satu benang merah, dari awal sampai akhir: pose lengannya, selesaikan untuk sebuah
+target, tangkap dan perbaiki sebuah bug foot-sliding, lalu terbangkan sebuah kamera
+sementara sebuah rotasi di-interpolasi.
+Langkah 1 — Forward kinematics
+$ python
+shoulder
+elbow
+hand
+
+fk . py
+= (0.000 , 0.000)
+= (2.598 , 1.500)
+= (2.598 , 3.500)
+
+global angle = 30.0 deg
+global angle = 90.0 deg
+
+Pose lengan dari Contoh E1 — dihitung dengan menjumlahkan sudut lokal dan
+melangkah sepanjang tiap arah hasilnya.
+Langkah 2 — Inverse kinematics, diveriﬁkasi dengan forward kinematics
+$ python ik . py
+target
+= (4.000 , 1.000)
+theta1 ( shoulder ) = -13.18 deg
+theta2 ( elbow )
+= 70.53 deg
+FK ( theta1 , theta2 ) = (4.000 , 1.000)
+position error
+= 4.44 e -16
+
+<- should match target
+
+Selesaikan sekali dengan aturan cosinus, lalu tutup loop-nya dengan menjalankan
+ulang Langkah 1 memakai sudut-sudut hasilnya — kedua perhitungan independen
+itu (IK, lalu FK) sepakat hingga presisi ﬂoating-point.
+
+15
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Langkah 3 — Diagnosis dan perbaiki: foot-sliding
+$ python foot_slide_bug . py
+-- buggy : scripted_speed = 1.5 m /s ,
+of travel -t =0 s root =0.00 m animation =0.00
+t =1 s root =1.50 m animation =1.00
+t =5 s root =7.50 m animation =5.00
+
+animation authors 1.0 m / s
+m
+m
+m
+
+foot - slide =+0.00 m
+foot - slide =+0.50 m
+foot - slide =+2.50 m
+
+-- fixed : scripted_speed set to STRIDE_PER_CYCLE * CYCLE_RATE
+= 1.0 m / s -t =5 s root =5.00 m animation =5.00 m foot - slide =+0.00 m
+foot - slide after 5 s : buggy = 2.50 m , fixed = 0.00 m
+
+Diagnosis (sebelum perbaikan): pengontrol karakternya menggerakkan rootnya pada sebuah kecepatan yang dipilih terpisah dari stride yang sudah dibuat siklus
+berjalannya sendiri. Kedua kurva pergeserannya — root motion dan pergerakan
+kaki animasinya sendiri — mulai bersama dan menyimpang secara linear, sebuah
+celah 2.5 m setelah 5 detik. Perbaikan: tetapkan kecepatan yang di-script sama
+dengan stride_per_cycle × cycle_rate. Bukti: celahnya tepat nol pada tiap waktu
+yang di-sampling setelah perbaikan, bukan sekadar “lebih kecil”.
+Langkah 4 — Terbangkan sebuah kamera pada sebuah spline sementara sebuah
+rotasi slerp
+$ python spline . py
+q (0.5) on segment P1 - > P2 = (3.000 , 1.000)
+camera_path . json : 5 control points -> 41 sampled points
+path start = (8.000 , 3.000 , 0.000)
+path end
+= ( -8.000 , 3.000 , 0.000)
+$ python quaternion . py
+slerp ( identity , yaw90 , t =0.4) = (0.9511 , 0.0000 , 0.3090 ,
+0.0000)
+-> axis (0.0 , 1.0 , 0.0) , angle 36.00 deg ( expect 36.00 deg
+= 0.4 x 90)
+
+Posisi kameranya berasal dari sampler spline-nya; orientasi kameranya (selalu
+menatap candinya) akan digerakkan oleh slerp antara quaternion look-at berurutan,
+tidak pernah dengan mem-blend Euler angle secara langsung — persis representasi
+yang diargumentasikan modul ini.
+Poin-poin Kunci
+• FK dan IK adalah invers satu sama lain, dan mengecek satu dengan yang lain
+adalah analog from-scratch dari mencocokkan sebuah pustaka — tanpa perlu referensi eksternal.
+• Sebuah bug yang terdiagnosis adalah sebuah angka yang seharusnya nol dan tidak;
+
+16
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+sebuah perbaikan dibuktikan dengan menunjukkan angka itu menjadi (dan tetap)
+nol, bukan dengan melihat sekilas sebuah animasi.
+• Posisi (spline) dan orientasi (slerp) di-interpolasi dengan alat yang berbeda karena
+suatu alasan — jangan mem-blend matriks rotasi atau Euler angle dengan cara
+Anda mem-blend titik-titik.
+
+Software dan Tooling
+code/Module4/ menyimpan kinematika from-scratch-nya (Python murni, hanya standard library) dan sebuah proyek referensi Godot 4 (godot_project/) yang mereproduksi
+keempat primitif yang sama di dalam sebuah engine sungguhan.
+
+Struktur Proyek yang Direkomendasikan
+Module4/
+requirements.txt . hanya stdlib untuk kode from-scratch; matplotlib untuk ﬁgur
+README.md ..................... toolchain + baris “Veriﬁed” + known deviations
+fk.py ........................... forward kinematics untuk rantai planar n-bone
+ik.py ............ IK 2-bone analitik (aturan cosinus) + pengecekan reachability
+spline.py.titik Catmull-Rom + sampler jalur penuh + loader camera_path.json
+quaternion.py........konstruksi quaternion, slerp, axis-angle, demo gimbal-lock
+foot_slide_bug.py diagnosis-dan-perbaiki: ketidakcocokan root-motion vs stride
+animasi
+tests.py .............. E1–E4 + exception reachability + invariansi gimbal-lock
+data/
+camera_path.json...........5 titik kontrol, ﬂyover candi setengah-lingkaran
+godot_project/
+project.godot
+scenes/Main.tscn..............Arm, CameraPath, Walker, TempleBlockout,
+GimbalLockDemo
+scripts/arm_kinematics.gd ........ FK/IK, rumus sama seperti fk.py/ik.py
+scripts/spline_camera.gd....kamera mengikuti Catmull-Rom, rumus sama
+seperti spline.py
+scripts/foot_slide_demo.gd......bug foot-slide interaktif, penanda footfall
+scripts/gimbal_lock_demo.gd...............kubus terkunci-Euler vs kubus
+di-slerp-quaternion
+scripts/temple_blockout.gd ....... candi bertingkat prosedural, tanpa aset
+eksternal
+
+17
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Satu Perintah per Tugas
+Tujuan
+
+Perintah
+
+Contoh acuan forward kinematics
+
+python fk.py
+
+Contoh acuan inverse kinematics
+
+python ik.py
+
+Contoh acuan spline & jalur kamera
+
+python spline.py
+
+Demonstrasi slerp & gimbal-lock
+
+python quaternion.py
+
+Diagnosis-dan-perbaiki bug foot-slide python foot_slide_bug.py
+Jalankan setiap pengecekan
+
+python tests.py
+
+Buka proyek Godot-nya
+
+Godot 4.2+, godot_project/project.godot
+
+Listing Inti: Forward Kinematics
+1
+2
+3
+4
+5
+6
+7
+
+8
+9
+10
+11
+12
+13
+
+def forwa rd_k in ematics ( bones , base =(0.0 , 0.0) ) :
+x , y = base
+positions = [( x , y ) ]
+global_angle = 0.0
+global_angles = []
+for bone in bones :
+global_angle += bone . local_angle_deg
+accumulate , root to leaf
+rad = math . radians ( global_angle )
+x += bone . length * math . cos ( rad )
+y += bone . length * math . sin ( rad )
+positions . append (( x , y ) )
+global_angles . append ( global_angle )
+return positions , global_angles
+
+#
+
+Listing 1: fk.py (cuplikan) – susun sudut lokal dari root ke leaf
+Cara membacanya. Satu total yang berjalan (global_angle) mengakumulasi setiap
+sudut lokal yang terlihat sejauh ini; tiap bone melangkah sejauh length unit ke arah itu
+dari tempat bone sebelumnya berakhir. Ini adalah keseluruhan aturan rekursif “kalikan
+dengan transformasi induknya”, diratakan menjadi sebuah loop karena sebuah rantai 2D
+tidak bercabang.
+Padanan Godot (untuk referensi saja)
+Skeleton3D Godot melakukan persis ini dalam 3D dan dalam satu perkalian matriks per bone: global_pose tiap Bone3D adalah global_pose induknya dikalikan
+pose-nya sendiri (posisi + rotasi + skala). SkeletonIK3D menyelesaikan inverse
+kinematics secara iteratif (FABRIK) untuk rantai yang tidak punya bentuk tertutup.
+arm_kinematics.gd mereproduksi kasus analitik 2-bone dengan tepat, jadi Anda bisa
+membandingkannya dengan SkeletonIK3D pada rantai yang lebih panjang sebagai sebuah Optional Extension Lab.
+
+18
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Studi Kasus: Tur Candi Pusaka3D
+Konteks dan Target
+Candi Pusaka3D mendapat kamera bergerak pertamanya dan karakter pertamanya.
+Input ter-commit-nya adalah data/camera_path.json — 5 titik kontrol pada sebuah
+busur setengah-lingkaran (radius 8, tinggi 3) mengelilingi footprint candi — plus candi
+bertingkat prosedural dari temple_blockout.gd (aturan generator-deterministik yang
+sama seperti make_data.py/make_model.py Modul 1/3: tanpa aset biner di-commit).
+Sebuah walker berbentuk kapsul mendemonstrasikan, lalu memperbaiki, bug foot-slidingnya langsung di dalam scene.
+
+Walk-through
+1. Sampling jalurnya. spline.py mengubah 5 titik kontrol menjadi 41 titik 3D yang
+di-sampling (rumus Contoh E3, dijalankan sekali per segmen) — persis yang di-bake
+spline_camera.gd menjadi sebuah Curve3D di dalam Godot.
+2. Gerakkan kameranya. Sebuah PathFollow3D menelusuri kurva yang sudah di-bake
+pada progress_ratio konstan per detik — kameranya meluncur melewati candinya
+alih-alih berpindah seketika di antara kelima titik kontrolnya.
+3. Pose lengannya. arm_kinematics.gd menjaga demo FK/IK 2-bone yang sama tetap
+tersedia di dalam scene (toggle dengan Space) sehingga contoh acuan dari §5–6 bukan
+sekadar cetakan konsol — ia adalah sebuah objek yang terlihat dan interaktif.
+4. Berjalan,
+dan sliding.
+foot_slide_demo.gd dimulai dengan bug
+(scripted_speed=1.5) dan menjatuhkan sebuah penanda footfall tiap setengahsiklus, pada posisi kaki yang diminta stride animasinya. Penanda-penandanya
+tertinggal di belakang kapsulnya dan berubah merah melewati celah 5 cm — bukti
+yang sama seperti yang dicetak foot_slide_bug.py sebagai angka.
+5. Lihat lock-nya. gimbal_lock_demo.gd menggerakkan satu kubus dengan Euler angle yang dipatok pada yaw = 90◦ (ia jelas tidak bisa menyatakan rotasi tertentu
+betapapun pitch/roll diatur) di samping kubus kedua yang digerakkan slerp (yang
+mencapai setiap orientasi dengan mulus) — bukti yang sama seperti Contoh E4, dianimasikan.
+Keadaan yang diharapkan
+Dengan
+perbaikan
+diterapkan
+(scripted_speed = stride_per_cycle ×
+cycle_rate = 1.0), penanda footfall-nya tetap berada di bawah kaki kapsulnya (hijau) sepanjang lap kamera 12-detiknya; dengan bug-nya diaktifkan ulang
+(1.5), celahnya bertambah melewati 5 cm dalam dua detik dan setiap penanda
+berikutnya berwarna merah.
+Kegagalan Umum dalam Studi Kasus Ini
+• Mencampur sudut lokal dan global saat menyambungkan keluaran IK kembali
+ke FK — ik.py sudah mengembalikan sudut lokal dalam konvensi yang diharapkan
+
+19
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+fk.py; menurunkan ulang sudut global darinya kedua kalinya menghitung ganda
+rotasi induknya.
+• Sebuah kamera yang berpindah seketika di tiap titik kontrol — ini berarti jalurnya di-interpolasi linear di antara titik-titik kontrol alih-alih di-sampling
+Catmull–Rom; periksa bahwa samples_per_segment > 1 dan sampel-sampel berurutan yang diberikan ke PathFollow3D, bukan kelima titik kontrol mentahnya.
+• Kubus gimbal-lock “terlihat baik-baik saja” pada frame rate yang kasar
+— kedua matriksnya hanya terbukti identik (bukan sekadar terlihat mirip) saat
+dibandingkan secara numerik, seperti yang dilakukan tests.py; jangan mengandalkan mata saja untuk pitfall ini.
+
+Pitfalls
+Mencampur sudut/transformasi lokal dan global
+Memasukkan sebuah sudut global ke sebuah fungsi yang mengharapkan sudut lokal (atau
+sebaliknya) secara diam-diam menghasilkan sebuah pose yang terlihat masuk akal tapi
+salah. Patok konvensinya sekali, di bagian atas berkasnya, dan jangan pernah melanggarnya.
+
+Mengasumsikan gimbal lock selalu terjadi pada “pitch”
+Sumbu Euler mana yang terkunci sepenuhnya bergantung pada urutan komposisinya.
+Untuk Rz Ry Rx sumbu tengah (yaw) yang terkunci; sebuah engine lain yang memakai
+Rx Rz Ry terkunci pada sumbu yang berbeda. Selalu turunkan untuk konvensi engine
+Anda sendiri alih-alih mengasumsikan.
+
+Mem-blend Euler angle atau matriks rotasi secara linear
+Merata-ratakan dua himpunan Euler angle per komponen, atau melakukan lerp dua
+matriks rotasi dan meng-orthonormalisasi ulang, tidak meng-interpolasi rotasi pada kecepatan konstan dan bisa melewati orientasi antara yang tidak masuk akal. Konversikan
+ke quaternion dan slerp.
+
+Slerp lewat “jalan yang jauh”
+Jika q0 · q1 < 0, kedua quaternion itu merepresentasikan anggota keluarga-rotasi yang
+sama yang dicapai lewat busur jauh; slerp harus menegasikan salah satunya lebih dulu
+(persis yang dicek slerp()) atau interpolasinya jelas berputar ke arah yang salah.
+
+Kecepatan root motion tidak cocok dengan stride animasinya
+Bug foot-sliding Studi Kasus modul ini, dalam bentuk umum: kapan pun sebuah nilai
+yang menggerakkan gerakan (sebuah kecepatan yang di-script, sebuah impuls ﬁsika) ditetapkan terpisah dari sebuah nilai yang sudah dienkodekan animasinya sendiri (sebuah
+20
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+panjang stride, sebuah durasi siklus), keduanya akan tidak sepakat kecuali disinkronkan
+secara eksplisit.
+
+Target IK yang tidak terjangkau di-clamp alih-alih ditolak
+Meng-clamp cos θ2 ke [−1, 1] tanpa lebih dulu mengecek reachability membuat sebuah
+target yang mustahil secara diam-diam terselesaikan menjadi sebuah sudut yang sebenarnya tidak menjangkaunya. Cek reachability lebih dulu; gagal dengan jelas (seperti
+yang dilakukan UnreachableTarget) jika tidak.
+
+Derajat vs radian
+Setiap fungsi trigonometri dalam modul math Python (dan GDScript) mengharapkan
+radian. Mencampurkan sebuah nilai derajat ke sebuah fungsi yang mengharapkan radian
+bukanlah sebuah error yang bisa ditangkap interpreter-nya — itu adalah sebuah angka
+yang salah secara diam-diam. Konversikan di batasnya dan jangan pernah menyimpan
+sebuah “sudut” yang ambigu tanpa satuan di namanya.
+
+Fondasi (Pahami dan Terapkan)
+Matriks rotasi bersifat orthonormal (recap dari Modul 3)
+Setiap matriks rotasi memenuhi R⊤ = R−1 dan det R = 1. Inilah mengapa Rc⊤ bisa
+menggantikan Rc−1 di view matrix Modul 3, dan mengapa menyusun banyak matriks
+rotasi tanpa me-renormalisasi bisa perlahan melenceng dari sebuah rotasi sejati (error
+ﬂoating-point yang terakumulasi) — quaternion punya risiko drift yang sama (norm yang
+merangkak dari 1) dan perbaikan yang sama (renormalisasi secara berkala).
+
+Sebuah quaternion adalah sebuah vektor unit 4D dengan sebuah
+aturan perkalian
+q = (w, x, y, z) bisa diperlakukan sebagai sebuah titik pada 3-sphere unit dalam R4 ; slerp
+secara harﬁah adalah interpolasi spherical (great-circle) pada bola itu, yang menjelaskan
+mengapa ia berkecepatan konstan dan mengapa rumusnya cocok dengan interpolasi sirkular 2D biasa saat kedua quaternion-nya berbagi sebuah sumbu (pengecekan gratis Contoh E4).
+
+Exponential map: axis-angle adalah parameter rotasi yang “alami”
+(
+
+)
+
+q = cos α2 , â sin α2 adalah eksponensial quaternion dari α2 â. Inilah mengapa satu axis
+dan angle, bukan tiga sudut terpisah, adalah representasi tanpa singularitas koordinat —
+Euler angle adalah sebuah pilihan chart pada grup rotasi yang sama, dan setiap chart
+dengan 3 koordinat punya setidaknya satu konﬁgurasi singular (ini adalah fakta topologis
+tentang SO(3), bukan sebuah cacat pada konvensi tertentu).
+
+21
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+2-link manipulator robotika (kaitan maju ke industri)
+IK 2-bone §6 adalah, tanpa perubahan, 2-link planar manipulator klasik dari robotika
+pengantar; ruang kerja terjangkaunya (sebuah anulus dengan radius dalam |ℓ1 − ℓ2 | dan
+radius luar ℓ1 + ℓ2 ) adalah bentuk yang sama yang dicantumkan pada lembar spesiﬁkasi
+sebuah lengan robot sungguhan.
+
+22
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Kegiatan Lab (Modul 4)
+Lab 1: Pose Rantai Anda Sendiri, Baca Rig-nya, Reﬂeksikan
+Lab 1 — Bawa Rig Anda Sendiri + Telusuran Kinematika + Reﬂeksi
+Insiden
+Tujuan: rantai kinematik Anda sendiri, ditelusuri dengan tangan dan dalam kode,
+dikaitkan dengan sebuah insiden nyata.
+1. Catat toolchain Anda: OS, versi Python, versi Godot 4, tanggal. Di laporan
+dan README.md.
+2. Bawa rantai Anda sendiri. Ukur atau rancang sebuah rantai 2-atau-lebih bone
+nyata yang bisa Anda tunjuk (lengan Anda sendiri bahu-siku-pergelangan, engsel
+lampu meja, sebuah pintu-dan-engsel, mainan crane) — catat panjang link dan
+sudut joint satu pose-nya. Jika Anda tidak bisa mengukur satu, pakai lengan
+modul ini dan katakan demikian.
+3. Telusuri dengan tangan. Hitung forward kinematics untuk rantai Anda dengan
+tangan (seperti Contoh E1), lalu konﬁrmasi dengan fk.py (sesuaikan panjang/sudut Bone dengan angka Anda).
+4. Baca, jangan jalankan. Baca salah satu: referensi kelas Skeleton3D atau
+SkeletonIK3D Godot, atau sebuah catatan robotika singkat tentang 2-link manipulator. Setengah halaman: satu hal yang ditanganinya yang tidak ditangani
+fk.py/ik.py (misalnya orientasi 3D, batas joint, sebuah solver iteratif untuk >2
+bone), dan mengapa.
+5. Akurasi punya taruhan — reﬂeksi kasus (≈setengah halaman). Memakai
+Digital Apollo Mindell (2008) dan Carrying the Fire Collins (1974) tentang gimbal
+lock Apollo 11, dan sebuah laporan bertanggal tentang glitch foot-sliding/animasi
+sebuah judul yang sudah dirilis (Studi Pendahuluan Q4): (a) jelaskan gimbal lock
+dalam istilah urutan rotasi rantai Anda sendiri; (b) sebutkan satu keputusan desain (sebuah gimbal ekstra; menyimpan quaternion secara internal; sebuah pengecekan sinkronisasi root-motion) yang akhirnya diadopsi para insinyur tiap insiden;
+(c) usulkan satu pengecekan otomatis yang bisa dijalankan Studi Kasus ini untuk
+menangkap masing-masing mode kegagalan sebelum peluncuran. Kutip tanggal
+dan sumber.
+
+Lab 2: Bangun Kinematikanya dari Nol, Diagnosis Bug-nya
+Lab 2 — FK/IK/Spline/Slerp dari Nol, dan Diagnosis-dan-Perbaiki
+Tujuan: implementasikan setiap primitif, cocokkan dengan dirinya sendiri dan dengan Godot, perbaiki sebuah bug yang disediakan.
+1. Dari nol (hanya standard library).
+• fk.py / ik.py: reproduksi Contoh E1–E2 dengan tepat; perluas fk.py ke se-
+
+23
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+buah rantai 3-bone Anda sendiri dan hitung satu pose dengan tangan sebagai
+cross-check.
+• spline.py: reproduksi Contoh E3; lakukan sampling pada 4+ titik kontrol
+Anda sendiri (bukan camera_path.json) dan plot atau cetak titik-titik hasil
+sampling-nya.
+• quaternion.py: reproduksi slerp Contoh E4 dan invariansi gimbal-lock-nya;
+lalu pilih sebuah urutan komposisi yang berbeda (misalnya Rx Rz Ry ) dan cari
+sumbu penguncian-nya — tunjukkan itu bukan yaw.
+2. Diagnosis dan perbaiki (foot_slide_bug.py). Repo-nya menyediakan kecepatan yang buggy (1.5). Sebelum melihat perbaikannya: dari celah root-vsanimasi yang dicetak saja, nyatakan apa yang tidak cocok dan berapa kecepatan
+yang benar seharusnya sebagai sebuah rumus, bukan sebuah angka tebakan. Lalu
+terapkan perbaikan Anda dan konﬁrmasi celahnya tepat nol pada setiap sampel.
+3. Reproduksi di Godot. Buka godot_project/ (Godot 4.2+). Konﬁrmasi toggle
+FK/IK arm_kinematics.gd mereproduksi angka Langkah 1 Anda (baca nilai yang
+dicetak lewat print()/debugger, atau tambahkan sebuah Label3D). Konﬁrmasi
+kubus Euler gimbal_lock_demo.gd jelas tidak bisa mencapai orientasi tertentu
+yang dicapai kubus quaternion dengan mulus.
+4. Terapkan ≥ 1 perbaikan yang didorong sebuah pitfall. Salah satu dari: perluas ik.py untuk juga mengembalikan solusi siku-bawah dan tunjukkan keduanya
+pada target yang sama; tambahkan renormalisasi quaternion setelah N slerp berulang dan ukur drift norm-nya dengan/tanpa itu; ganti scripted_speed konstan
+walker-nya dengan satu yang dibaca dari sebuah (dibayangkan) kurva animasi dan
+tunjukkan celahnya tetap nol bahkan jika panjang stride-nya berubah di tengah
+jalan.
+
+Lab 3: Kirimkan Sebuah Scene di Godot, Putuskan dengan Sebuah Prediksi
+Lab 3 — Sebuah Scene Interaktif Kecil + Keputusan-dengan-Prediksi +
+Ekspor
+Tujuan: sebuah scene Godot yang bisa dimainkan, dibangun pada rig/aset Anda,
+dan sebuah keputusan Euler-vs-quaternion yang dipertahankan.
+1. Rig atau impor sebuah aset. Lakukan rigging sebuah model artikulasi sederhana dari primitif Godot (seperti yang dilakukan arm_kinematics.gd) atau impor
+sebuah model ter-rig bebas/CC0/AI (Mixamo, Sketchfab) ke dalam scene-nya —
+catat sumber dan lisensinya baik dengan cara mana pun.
+2. Rakit scene-nya. Rig/aset Anda berjalan atau berpose di sepanjang jalur kamera
+spline-nya melewati candi Pusaka3D (bangunan Anda sendiri dari Modul 1–3, atau
+blockout proseduralnya).
+3. Keputusan dengan sebuah prediksi tertulis. Sebelum menguji: untuk tulang
+
+24
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+belakang rig Anda atau sebuah joint yang serupa rotasi-beratnya, prediksikan orientasi mana yang akan gagal dicapai Euler angle dengan bersih (sebutkan kombinasi
+sudutnya) dan di mana sebuah versi yang digerakkan quaternion tidak akan gagal.
+Paksakan konﬁgurasi itu pada keduanya dan konﬁrmasi.
+4. Ship / serve / expose. Ekspor sebuah build HTML5 (Project → Export →
+Web) atau sebuah build desktop. Deliverable-nya adalah build-nya (atau link-nya,
+jika di-hosting); penilai membukanya, lalu meng-clone repo-nya dan menjalankan
+python tests.py.
+5. Reproduksi-dari-Bersih. Clone bersih → python tests.py hijau → buka
+godot_project/ di Godot 4.2+ tanpa error missing-script → scene-nya berjalan.
+Catat baris “Veriﬁed”-nya (versi Godot, OS).
+6. Reﬂeksi (setengah halaman). Bagian animasi mana yang diambil alih engine
+dari tangan Anda (blending, ekstraksi root-motion, interpolasi), dan mana yang
+tetap harus Anda pikirkan sendiri (representasi mana, urutan mana, sumbu mana
+yang terkunci)?
+Optional Extension Labs (bacaan / eksplorasi saja — tidak dinilai)
+• FABRIK atau CCD. Baca cara kerja sebuah solver IK iteratif untuk sebuah
+rantai > 2 bone; implementasikan sebuah versi minimal dan bandingkan konvergensinya dengan kasus 2-bone analitik.
+• SkeletonIK3D-nya Godot. Baca dokumentasinya; jelaskan dalam setengah halaman bagaimana pendekatan iteratifnya berbeda dari bentuk tertutup ik.py.
+• Bézier vs Catmull–Rom. Implementasikan sebuah sampler Bézier kubik
+melalui titik-titik kontrol yang sama dan bandingkan kedua jalurnya (sebuah kurva
+Bézier tidak melewati titik-titik kontrol tengahnya).
+• Jalur Unreal Control Rig. Port FK/IK arm_kinematics.gd ke sebuah graph
+Blueprint atau Control Rig; catat apa yang berupa visual-graph vs kode pada tiap
+engine.
+
+25
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+Tugas Analisis
+Tugas Analisis
+Analisis dan pertahankan pekerjaan yang Anda lakukan di Kegiatan Lab. Pakai keluaran Lab 1–3 Anda sendiri. Kumpulkan sebuah laporan terstruktur dan siap menjalankan python tests.py serta menjelaskan satu commit dalam sebuah pembelaan
+lisan singkat (viva).
+A1. Dari Lab 1 — rantai Anda sendiri.
+• Panjang rantai Anda dan sudut lokal satu pose-nya, perhitungan FK dengan tangannya, dan keluaran fk.py yang cocok.
+• Reproduksi hasil sebuah tool dengan tangan: pilih satu joint dari
+rantai Anda dan hitung posisinya dengan tangan hingga ≥ 3 desimal; cocokkan fk.py dengan tepat.
+A2. Dari Lab 2 — primitif from-scratch-nya.
+• Contoh E1–E4 direproduksi oleh tests.py (angkanya, bukan “passed”):
+siku (2.598, 1.500); sudut IK −13.18◦ , 70.53◦ dengan error veriﬁkasi-FK <
+10−9 ; spline q(0.5) = (3, 1); hasil sudut slerp 36◦ .
+• Rantai 3-bone Anda (Lab 2 item 1) dan cross-check tangannya.
+• Sumbu penguncian urutan Euler alternatif Anda, dengan bukti numeriknya
+(selisih matriks ≈ 0) bahwa ia terkunci dan yaw (untuk urutan awalnya)
+tidak, pada sudut yang sama.
+A3. Dari Lab 2 — diagnosis dan perbaiki, dengan bukti.
+• Diagnosis pra-perbaikan Anda atas bug foot-slide-nya (dinyatakan sebagai sebuah rumus yang menghubungkan scripted_speed dengan
+stride_per_cycle * cycle_rate, bukan sebuah angka tebakan), celah
+yang dicetak sebelum perbaikan, satu perubahannya, dan celah yang dicetak sesudahnya (harus tepat 0 pada setiap sampel). Kaitkan dengan pitfall
+di §12.
+A4. Dari Lab 3 — scene Godot-nya dan keputusannya.
+• Konﬁrmasi bahwa godot_project/ berjalan tanpa error missing-script,
+dan bahwa toggle FK/IK dan demo gimbal-lock-nya mereproduksi angka
+Python Anda.
+• Prediksi Anda (orientasi mana yang gagal dicapai Euler angle pada rig
+Anda dengan bersih), pengujian yang dipaksakan, hasil yang terukur, dan
+rekonsiliasinya.
+• Pernyataan keterbatasan: ≥ 2 kondisi konkret di mana pilihan
+rig/scene Anda perlu berubah (sebuah rantai yang cukup panjang untuk
+butuh IK iteratif; sebuah jalur kamera yang butuh kontinuitas C 2 yang
+tidak dijamin sebuah spline Catmull–Rom), satu baris masing-masing.
+
+26
+
+Modul 4: Animasi, Kinematika & Game Engine
+
+Praktikum Graﬁka Komputer
+
+A5. Reproducibility & viva.
+• Transkrip clone-bersih: python tests.py hijau; build ekspor atau link-nya;
+versi Godot yang dipakai.
+• Siap untuk: menjalankan tests.py secara langsung; membuka scene
+Godot-nya dan meng-toggle demo FK/IK dan gimbal-lock-nya; menjelaskan satu commit dan menjawab “mengapa sudut lokal, bukan global,
+di sini?” dan “apa yang berubah jika rantai ini punya lima bone alih-alih
+dua?”.
+Struktur laporan: Rantai Anda & FK dengan tangan → Primitif from-scratch &
+cross-check-nya (FK/IK, spline, slerp, gimbal-lock) → Diagnosis-dan-perbaiki (diagnosis, bukti, pembuktian) → Scene Godot & keputusan Euler-vs-quaternion (prediksi,
+pengukuran, rekonsiliasi) → Keterbatasan → Reproducibility (transkrip clone-bersih
++ build/link).
+Penilaian mengikuti Rubrik Praktikum Modul 4 — Animasi & Game Engine
+(Godot/Unreal) (Rubrik Praktikum Modul 3 yang sudah ada, apa adanya; diberi nomor
+ulang): Penerapan animasi/kinematika 25% · Pembangunan game (engine) 30% ·
+Pemanfaatan aset 3D (bebas/AI) 20% · Kualitas kode/scene & interpretasi 15% ·
+∑
+Ketepatan waktu 10%. Tiap kriteria diberi skor 1–4 dan Nilai = (bobot % × skor/4)
+pada skala 0–100. Pengumpulan yang tidak bisa dibedakan dari sebuah repo starter
+yang belum diubah, atau dari sebuah penyelesaian LLM langsung atas soal ini, mendapat nilai nol pada baris “penerapan animasi/kinematika” dan “interpretasi” terlepas
+dari apakah kodenya berjalan.
+
+Catatan Penutup
+Modul 4 adalah tempat mata kuliah ini mulai bergerak:
+• Renderer Modul 3 tidak berubah: sebuah bone hanyalah satu lagi 4 × 4 yang
+masuk ke project() yang sama yang sudah Anda bangun.
+• Modul 5 membalik kamera yang Anda gerakkan pada sebuah spline di sini: alihalih menempatkan sebuah kamera dan me-render dunia, Anda menempatkan sebuah
+kamera dan menembakkan ray keluar lewatnya — model pinhole yang dibagi kedua
+modul ini.
+• Jalur game/XR capstone-nya adalah modul ini, diperbesar skalanya: lebih banyak
+bone, sebuah rig sungguhan, lebih banyak sistem animasi engine-nya sendiri, dan subjek Anda sendiri berjalan melalui scene Anda sendiri.
+Sebelum Anda mempercayai sebuah rig, tanyakan pertanyaan Modul 4:
+“Sumbu mana yang terkunci untuk urutan rotasi saya, dan apakah ada apa pun di sini
+yang meng-interpolasi rotasi dengan cara yang sama seperti ia meng-interpolasi posisi?”
+
+27
+
+

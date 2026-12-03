@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://blgkrh0wd4g4y"]
+
+[ext_resource type="Script" uid="uid://kukaecpdtio" path="res://scripts/arm_kinematics.gd" id="1_arm"]
+[ext_resource type="Script" uid="uid://cr8crxq4m62o3" path="res://scripts/spline_camera.gd" id="2_path"]
+[ext_resource type="Script" uid="uid://dh5pk2td353t" path="res://scripts/foot_slide_demo.gd" id="3_walker"]
+[ext_resource type="PackedScene" uid="uid://bkhhwtd2mx2jy" path="res://models/Strut Walking.fbx" id="4_nxtc6"]
+[ext_resource type="Script" uid="uid://d0v7p81uei7mj" path="res://scripts/temple_blockout.gd" id="4_temple"]
+[ext_resource type="Script" uid="uid://chxyp04r0evm7" path="res://scripts/gimbal_lock_demo.gd" id="5_gimbal"]
+[ext_resource type="ArrayMesh" uid="uid://ddavcpd6tnrou" path="res://data/pusaka_model.obj" id="6_c01mt"]
+
+[sub_resource type="Curve3D" id="Curve3D_nxtc6"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 8, 3, 0, 0, 0, 0, 0, 0, 0, 7.875505, 3, 0.3515045, 0, 0, 0, 0, 0, 0, 7.734376, 3, 0.822376, 0, 0, 0, 0, 0, 0, 7.5737014, 3, 1.3857015, 0, 0, 0, 0, 0, 0, 7.3905683, 3, 2.014568, 0, 0, 0, 0, 0, 0, 7.1820626, 3, 2.6820626, 0, 0, 0, 0, 0, 0, 6.945272, 3, 3.361272, 0, 0, 0, 0, 0, 0, 6.6772833, 3, 4.025284, 0, 0, 0, 0, 0, 0, 6.375184, 3, 4.6471834, 0, 0, 0, 0, 0, 0, 6.036061, 3, 5.20006, 0, 0, 0, 0, 0, 0, 5.657, 3, 5.657, 0, 0, 0, 0, 0, 0, 5.225517, 3, 6.046604, 0, 0, 0, 0, 0, 0, 4.737696, 3, 6.4126725, 0, 0, 0, 0, 0, 0, 4.203479, 3, 6.7510886, 0, 0, 0, 0, 0, 0, 3.6328082, 3, 7.057736, 0, 0, 0, 0, 0, 0, 3.035625, 3, 7.3285, 0, 0, 0, 0, 0, 0, 2.4218721, 3, 7.5592647, 0, 0, 0, 0, 0, 0, 1.8014913, 3, 7.745912, 0, 0, 0, 0, 0, 0, 1.1844242, 3, 7.884329, 0, 0, 0, 0, 0, 0, 0.5806134, 3, 7.970396, 0, 0, 0, 0, 0, 0, 0, 3, 8, 0, 0, 0, 0, 0, 0, -0.58061296, 3, 7.970396, 0, 0, 0, 0, 0, 0, -1.184424, 3, 7.884328, 0, 0, 0, 0, 0, 0, -1.801491, 3, 7.7459116, 0, 0, 0, 0, 0, 0, -2.421872, 3, 7.5592637, 0, 0, 0, 0, 0, 0, -3.035625, 3, 7.3285003, 0, 0, 0, 0, 0, 0, -3.6328082, 3, 7.057736, 0, 0, 0, 0, 0, 0, -4.203479, 3, 6.751088, 0, 0, 0, 0, 0, 0, -4.7376957, 3, 6.412672, 0, 0, 0, 0, 0, 0, -5.2255163, 3, 6.0466037, 0, 0, 0, 0, 0, 0, -5.657, 3, 5.657, 0, 0, 0, 0, 0, 0, -6.036061, 3, 5.2000604, 0, 0, 0, 0, 0, 0, -6.375184, 3, 4.647184, 0, 0, 0, 0, 0, 0, -6.6772842, 3, 4.0252833, 0, 0, 0, 0, 0, 0, -6.945272, 3, 3.361272, 0, 0, 0, 0, 0, 0, -7.1820626, 3, 2.6820626, 0, 0, 0, 0, 0, 0, -7.3905683, 3, 2.0145679, 0, 0, 0, 0, 0, 0, -7.573702, 3, 1.3857017, 0, 0, 0, 0, 0, 0, -7.7343764, 3, 0.8223765, 0, 0, 0, 0, 0, 0, -7.8755045, 3, 0.35150504, 0, 0, 0, 0, 0, 0, -8, 3, 4.7683716e-07),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 41
+
+[node name="Main" type="Node3D" unique_id=1033676027]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1851573834]
+transform = Transform3D(0.7441335, -0.47416794, 0.4693967, 0, 0.7035263, 0.71066886, -0.66798645, -0.5293821, 0.524067, 4, 8, 4)
+shadow_enabled = true
+
+[node name="OverviewCamera" type="Camera3D" parent="." unique_id=1265440016]
+transform = Transform3D(1, 0, 0, 0, 0.8485587, 0.5291013, 0, -0.5291013, 0.8485587, 0.0044569373, 6, 14)
+
+[node name="Arm" type="Node3D" parent="." unique_id=332351784]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, 3.6)
+script = ExtResource("1_arm")
+
+[node name="CameraPath" type="Path3D" parent="." unique_id=1902220959]
+curve = SubResource("Curve3D_nxtc6")
+script = ExtResource("2_path")
+
+[node name="PathFollow3D" type="PathFollow3D" parent="CameraPath" unique_id=982844376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3, 0)
+rotation_mode = 0
+
+[node name="PathCamera" type="Camera3D" parent="CameraPath/PathFollow3D" unique_id=1771037266]
+current = true
+
+[node name="Walker" type="Node3D" parent="." unique_id=1397115181]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1157436, 0, 4.6)
+script = ExtResource("3_walker")
+scripted_speed = 1.0
+model_scene = ExtResource("4_nxtc6")
+walk_animation = "mixamo_com"
+clip_cycles = 1.0
+
+[node name="TempleBlockout" type="Node3D" parent="." unique_id=90684280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6117983, 0, 0)
+script = ExtResource("4_temple")
+
+[node name="GimbalLockDemo" type="Node3D" parent="." unique_id=1348784661]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6.5)
+script = ExtResource("5_gimbal")
+
+[node name="PusakaModel" type="MeshInstance3D" parent="." unique_id=1076874477]
+transform = Transform3D(3, 0, 0, 0, 3.667, 0, 0, 0, 2.219, -3.8461857, 0.047146797, 0.2479012)
+mesh = ExtResource("6_c01mt")

@@ -1,0 +1,43 @@
+# Jalankan ulang 30 Nov 2026 - Python 3.14.9 - python3 tests.py
+[ok] E1 fk shoulder (0.0): got=0.0 want=0.0
+[ok] E1 fk shoulder (0.0): got=0.0 want=0.0
+[ok] E1 fk elbow (2.598): got=2.598076211353316 want=2.598
+[ok] E1 fk elbow (1.5): got=1.4999999999999998 want=1.5
+[ok] E1 fk hand (2.598): got=2.598076211353316 want=2.598
+[ok] E1 fk hand (3.5): got=3.5 want=3.5
+[ok] E1 fk elbow global angle: got=30.0 want=30.0
+[ok] E1 fk hand global angle: got=90.0 want=90.0
+[ok] E2 ik theta1: got=-13.178679239299779 want=-13.18
+[ok] E2 ik theta2: got=70.52877936550931 want=70.53
+[ok] E2 ik FK-of-solution (4.0): got=4.0 want=4.0
+[ok] E2 ik FK-of-solution (1.0): got=1.0 want=1.0
+[ok] unreachable target correctly raises UnreachableTarget
+[ok] E3 catmull-rom q(0.5) (3.0): got=3.0 want=3.0
+[ok] E3 catmull-rom q(0.5) (1.0): got=1.0 want=1.0
+[ok] camera_path.json control point count: got=5 want=5
+[ok] camera path starts at first control point (8.0): got=8.0 want=8.0
+[ok] camera path starts at first control point (3.0): got=3.0 want=3.0
+[ok] camera path starts at first control point (0.0): got=0.0 want=0.0
+[ok] camera path ends at last control point (-8.0): got=-8.0 want=-8.0
+[ok] camera path ends at last control point (3.0): got=3.0 want=3.0
+[ok] camera path ends at last control point (0.0): got=0.0 want=0.0
+[ok] E4 slerp(id, yaw90, 0.4) (0.9511): got=0.9510565162951536 want=0.9511
+[ok] E4 slerp(id, yaw90, 0.4) (0.0): got=0.0 want=0.0
+[ok] E4 slerp(id, yaw90, 0.4) (0.309): got=0.3090169943749474 want=0.309
+[ok] E4 slerp(id, yaw90, 0.4) (0.0): got=0.0 want=0.0
+[ok] E4 slerp result angle: got=35.99999999999997 want=36.0
+[ok] slerp t=0 -> q0 (1.0): got=1.0 want=1.0
+[ok] slerp t=0 -> q0 (0.0): got=0.0 want=0.0
+[ok] slerp t=0 -> q0 (0.0): got=0.0 want=0.0
+[ok] slerp t=0 -> q0 (0.0): got=0.0 want=0.0
+[ok] slerp t=1 -> q1 (0.7071067811865476): got=0.7071067811865476 want=0.7071067811865476
+[ok] slerp t=1 -> q1 (0.0): got=0.0 want=0.0
+[ok] slerp t=1 -> q1 (0.7071067811865475): got=0.7071067811865475 want=0.7071067811865475
+[ok] slerp t=1 -> q1 (0.0): got=0.0 want=0.0
+[ok] gimbal lock: pitch/roll trade-off invisible (pair 1): got=1.1102230246251565e-16 want=0.0
+[ok] gimbal lock: pitch/roll trade-off invisible (pair 2): got=1.0632884247878856e-17 want=0.0
+[ok] foot-slide bug, buggy speed, t=5s: got=2.5 want=2.5
+[ok] foot-slide bug, fixed speed, t=5s: got=0.0 want=0.0
+[ok] foot-slide gap grows monotonically in the buggy case
+
+ALL CHECKS PASSED (40 ok)

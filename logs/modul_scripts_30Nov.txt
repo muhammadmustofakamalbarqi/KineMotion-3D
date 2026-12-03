@@ -1,0 +1,44 @@
+$ python3 fk.py
+shoulder = (0.000, 0.000)
+elbow    = (2.598, 1.500)   global angle = 30.0 deg
+hand     = (2.598, 3.500)   global angle = 90.0 deg
+
+$ python3 ik.py
+target       = (4.000, 1.000)
+theta1 (shoulder) = -13.18 deg
+theta2 (elbow)    = 70.53 deg
+FK(theta1,theta2) = (4.000, 1.000)  <- should match target
+position error    = 0.00e+00
+
+$ python3 spline.py
+q(0.5) on segment P1->P2 = (3.000, 1.000)
+camera_path.json: 5 control points -> 41 sampled points
+path start = (8.000, 3.000, 0.000)
+path end   = (-8.000, 3.000, 0.000)
+
+$ python3 quaternion.py
+slerp(identity, yaw90, t=0.4) = (0.9511, 0.0000, 0.3090, 0.0000)
+  -> axis (0.0, 1.0, 0.0), angle 36.00 deg (expect 36.00 deg = 0.4 x 90)
+gimbal lock: max|M(20,90,10) - M(15,90,5)| = 1.11e-16
+gimbal lock: max|M(20,90,10) - M(10,90,0)| = 1.06e-17
+  -> both ~0: at yaw=90, only (pitch-roll) matters -- one DOF is lost
+
+$ python3 foot_slide_bug.py
+-- buggy: scripted_speed = 1.5 m/s, animation authors 1.0 m/s of travel --
+  t=0s  root=0.00 m  animation=0.00 m  foot-slide=+0.00 m
+  t=1s  root=1.50 m  animation=1.00 m  foot-slide=+0.50 m
+  t=2s  root=3.00 m  animation=2.00 m  foot-slide=+1.00 m
+  t=3s  root=4.50 m  animation=3.00 m  foot-slide=+1.50 m
+  t=4s  root=6.00 m  animation=4.00 m  foot-slide=+2.00 m
+  t=5s  root=7.50 m  animation=5.00 m  foot-slide=+2.50 m
+
+-- fixed: scripted_speed set to STRIDE_PER_CYCLE * CYCLE_RATE = 1.0 m/s --
+  t=0s  root=0.00 m  animation=0.00 m  foot-slide=+0.00 m
+  t=1s  root=1.00 m  animation=1.00 m  foot-slide=+0.00 m
+  t=2s  root=2.00 m  animation=2.00 m  foot-slide=+0.00 m
+  t=3s  root=3.00 m  animation=3.00 m  foot-slide=+0.00 m
+  t=4s  root=4.00 m  animation=4.00 m  foot-slide=+0.00 m
+  t=5s  root=5.00 m  animation=5.00 m  foot-slide=+0.00 m
+
+foot-slide after 5 s: buggy = 2.50 m, fixed = 0.00 m
+
