@@ -3,7 +3,7 @@ import math
 import os
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")
+matplotlib.use("agg")
 import matplotlib.pyplot as plt
 from fk import Bone, forward_kinematics, running_example
 from ik import solve_two_bone_ik
@@ -101,13 +101,21 @@ for k, idx in enumerate([0, 13, 27, 40]):
     a.set_xlim(-1, 1); a.set_ylim(-1.6, 1); a.set_aspect("equal"); a.set_title(f"sampel {idx}: M·V·P", fontsize=9); a.set_xticks([]); a.set_yticks([])
 fig.tight_layout(); fig.savefig("figs/fig2_kamera_spline.png", dpi=150); plt.close(fig)
 
-# fig3: gimbal + slerp
+# fig3: gimbal urutan alternatif RxRzRy (A2 butir 3) + slerp
 yaws = np.arange(0, 181)
-dif = [ex.selisih(ex.M_modul(20, y, 10), ex.M_modul(15, y, 5)) for y in yaws]
+d_roll = [ex.selisih(ex.M_alt(20, 10, r), ex.M_alt(25, 15, r)) for r in yaws]
+d_yaw = [ex.selisih(ex.M_alt(20, y, 10), ex.M_alt(15, y, 5)) for y in yaws]
 vs, ve = ex.blend()
 fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
-ax[0].semilogy(yaws, np.maximum(dif, 1e-17), color=MERAH); ax[0].axvline(90, color=ABU, ls="--")
-ax[0].set_xlabel("yaw (derajat)"); ax[0].set_ylabel("maks|M(20,y,10) − M(15,y,5)|"); ax[0].set_title("Selisih matriks hilang hanya di yaw = 90°")
+ax[0].semilogy(yaws, np.maximum(d_roll, 1e-17), color=HIJAU, label="roll digeser (uji sumbu roll)")
+ax[0].semilogy(yaws, np.maximum(d_yaw, 1e-17), color=MERAH, label="yaw digeser (uji sumbu yaw)")
+ax[0].axvline(90, color=ABU, ls="--")
+ax[0].annotate("roll=90: 2.78e-17", (90, 2.78e-17), (10, 1e-13), fontsize=8,
+               arrowprops=dict(arrowstyle="->"))
+ax[0].annotate("yaw=90: 0.086", (90, 0.086), (105, 5e-4), fontsize=8,
+               arrowprops=dict(arrowstyle="->"))
+ax[0].set_xlabel("sudut uji (derajat)"); ax[0].set_ylabel("maks|ΔM|")
+ax[0].set_title("Urutan alternatif: terkunci di roll, bukan yaw"); ax[0].legend(fontsize=8, loc="lower left")
 ax[1].plot(range(1, 21), vs, "-o", ms=4, color=BIRU, label="slerp")
 ax[1].plot(range(1, 21), ve, "-s", ms=4, color=MERAH, label="blend Euler")
 ax[1].set_xlabel("langkah"); ax[1].set_ylabel("sudut per langkah (derajat)"); ax[1].set_ylim(0, 10.5); ax[1].legend()
